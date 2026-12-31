@@ -1,0 +1,12 @@
+.gradle/
+build/
+local.properties
+*.jks
+*.keystore
+.idea/
+node_modules/
+__pycache__/
+umgebung/
+satelliten.json
+letzter-ort.json
+*.apk

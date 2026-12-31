@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><title>SENTINEL OS</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<style>html,body{height:100%;margin:0;background:#020a06;overflow:hidden}geo-3d{height:100%}</style></head>
+<body><script src="region-zuerich.js"></script><script src="geo3d.js"></script>
+<script>
+const geo = document.createElement('geo-3d');
+geo.id = 'geo';
+for (const [k, v] of Object.entries({ dienst: '', takt: 2, titel: 'SENTINEL' })) geo.setAttribute(k, v);
+if ((navigator.deviceMemory || 4) < 6) geo.setAttribute('qualitaet', 'niedrig');
+document.body.append(geo);
+
+// Wachmodus: sucht auch bei ausgeschaltetem Bildschirm weiter nach Drohnen
+const App = window.SentinelApp;
+if (App) {
+  const knopf = document.createElement('button');
+  knopf.style.cssText = 'width:100%;margin-top:8px';
+  const zeige = () => { const an = App.wachtAktiv(); knopf.textContent = an ? 'Wachmodus: ein' : 'Wachmodus: aus'; knopf.setAttribute('aria-pressed', an); };
+  knopf.onclick = () => { App.wacht(!App.wachtAktiv()); setTimeout(zeige, 400); };
+  geo.shadowRoot.getElementById('an2').after(knopf);
+  zeige();
+  document.addEventListener('visibilitychange', zeige);
+}
+</script></body></html>

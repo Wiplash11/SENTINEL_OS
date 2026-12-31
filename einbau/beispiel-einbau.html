@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><title>Beispiel: GEO-3D in einem anderen Tool</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{margin:0;font:16px system-ui;background:#1b1f24;color:#eee;display:grid;grid-template-rows:auto 1fr;height:100vh}nav{display:flex;gap:8px;padding:10px;align-items:center;flex-wrap:wrap}#karte{min-height:0}button{font:inherit;padding:8px 14px}</style></head>
+<body><nav><b>Mein Tool</b><button id="a">3D</button><button id="b">Himmel</button><button id="c">Route zum HB Zürich</button><span id="info"></span></nav>
+<div id="karte"></div>
+<script src="region-zuerich.js"></script>
+<script src="geo3d.js"></script>
+<script>
+const geo = GEO3D.einbauen('#karte', { dienst: 'http://localhost:8787', gps: 'geraet', titel: 'LAGE' });
+a.onclick = () => geo.ansicht('3d');
+b.onclick = () => geo.ansicht('himmel');
+c.onclick = () => geo.route(47.3779, 8.5403, 'HB Zürich');
+geo.addEventListener('geo3d-auswahl', e => info.textContent = JSON.stringify(e.detail));
+</script></body></html>

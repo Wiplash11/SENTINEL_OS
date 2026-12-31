@@ -1,0 +1,48 @@
+plugins { id 'com.android.application' }
+
+def schluessel = System.getenv('KEYSTORE_DATEI')
+def karten = layout.buildDirectory.dir('karten')
+
+// Karte und Offline-Region kommen aus dem Einbau-Paket, damit es sie nur einmal gibt
+def kartenKopieren = tasks.register('kartenKopieren', Copy) {
+    from(rootProject.file('einbau')) { include 'geo3d.js', 'region-zuerich.js' }
+    into karten
+}
+
+android {
+    namespace 'ch.sentinel.os'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'ch.sentinel.os'
+        minSdk 26
+        targetSdk 34
+        versionCode((System.getenv('BAU_NUMMER') ?: '1') as int)
+        versionName "1.0.${System.getenv('BAU_NUMMER') ?: '0'}"
+    }
+    signingConfigs {
+        fest {
+            if (schluessel) {
+                storeFile file(schluessel)
+                storePassword System.getenv('KEYSTORE_PASSWORT')
+                keyAlias System.getenv('KEYSTORE_ALIAS') ?: 'sentinel'
+                keyPassword System.getenv('KEYSTORE_PASSWORT')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig schluessel ? signingConfigs.fest : signingConfigs.debug
+        }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
+    sourceSets.main.assets.srcDir(karten)
+    lint { abortOnError false }
+}
+
+preBuild.dependsOn kartenKopieren
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'
+}
