@@ -20,6 +20,9 @@ Beim ersten Mal fragt Android, ob der Browser Apps installieren darf.
 | Blickrichtung | Kompass, auf geografisch Nord korrigiert |
 | Drohnen | Fernkennung (Remote ID) über Bluetooth 4 und 5, WLAN-Beacon (ab Android 11) und WLAN-NaN |
 | Flugzeuge | adsb.lol, Ersatz adsb.fi, alle 5 Sekunden |
+| Start, Ziel und Flugnummer | adsbdb.com, Ersatz Virtual Radar Server; Flugzeug antippen |
+| Mobilfunkmasten | BAKOM (geo.admin.ch), ganze Schweiz |
+| Fahrzeuge mit Funk | Amateurfunk APRS, 50 km Umkreis, nur Empfang |
 | Karte, Gebäude, Luftbild | OpenStreetMap und swisstopo, einmal Geladenes bleibt offline verfügbar |
 
 **Wachmodus** (linke Spalte, Luftraum): sucht auch bei ausgeschaltetem Bildschirm nach Drohnen und meldet neue. Braucht mehr Strom.
@@ -29,6 +32,8 @@ Beim ersten Mal fragt Android, ob der Browser Apps installieren darf.
 - Nicht jedes Handy empfängt alle Funkarten. Was dein Gerät kann, steht in der linken Spalte unter «Luftraum».
 - Android erlaubt nur wenige WLAN-Suchläufe, deshalb dauert die Erkennung über WLAN-Beacon bis zu etwa 30 Sekunden.
 - Der Standort des Piloten wird nicht ausgewertet.
+- Flugrouten kommen aus Verzeichnissen und können falsch sein. Die Linie ist die Luftlinie, nicht der geflogene Weg.
+- Als Funkfahrzeug erscheint nur, wer seine Position selbst über Amateurfunk aussendet. Polizei, Rettung, Taxi und CB-Funk sind nicht sichtbar.
 - Nicht für Luftfahrt-Navigation oder sicherheitskritische Entscheide.
 - Die Flugdaten von adsb.fi sind nur für private, nicht kommerzielle Nutzung.
 
@@ -38,4 +43,4 @@ Android nimmt ein Update nur an, wenn es mit demselben Schlüssel signiert ist. 
 Ohne sie wird mit einem Wegwerf-Schlüssel signiert, und die alte Version muss vor jedem Update deinstalliert werden.
 
 ## Rechte
-Karte © OpenStreetMap-Mitwirkende (ODbL), OpenMapTiles. Gebäude, Luftbild, Höhen © swisstopo.
+Karte © OpenStreetMap-Mitwirkende (ODbL), OpenMapTiles. Gebäude, Luftbild, Höhen © swisstopo. Mobilfunkanlagen © BAKOM.

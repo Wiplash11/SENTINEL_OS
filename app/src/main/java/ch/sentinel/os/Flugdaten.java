@@ -86,6 +86,8 @@ public final class Flugdaten {
             o.put("id", name);
             o.put("hex", a.optString("hex", name));
             o.put("typ", a.optString("t", a.optString("category", "–")));
+            o.put("register", a.optString("r", ""));
+            o.put("maschine", a.optString("desc", ""));
             o.put("lat", a.getDouble("lat"));
             o.put("lon", a.getDouble("lon"));
             o.put("hoehe", Math.round(fuss * .3048));

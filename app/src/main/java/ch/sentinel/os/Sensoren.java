@@ -72,6 +72,7 @@ public final class Sensoren {
     private final Map<String, Long> wlanZeit = new HashMap<>();
     private final List<RemoteId.Melder> melder = new ArrayList<>();
     public final Flugdaten flug = new Flugdaten();
+    public final Aprs funk = new Aprs();
     public final RemoteId drohnen = new RemoteId(new RemoteId.Melder() {
         @Override public void neu(final RemoteId.Drohne d) {
             h.post(new Runnable() { @Override public void run() { for (RemoteId.Melder m : new ArrayList<>(melder)) m.neu(d); } });
@@ -111,6 +112,7 @@ public final class Sensoren {
     /** Kompass braucht es nur bei sichtbarer App. */
     public void vordergrund(boolean an) {
         vorn = an;
+        if (an) funk.start(); else funk.stopp();
         sensoren.unregisterListener(kompassHoerer);
         Sensor s = sensoren.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
         if (an && s != null) sensoren.registerListener(kompassHoerer, s, SensorManager.SENSOR_DELAY_UI);
@@ -363,6 +365,7 @@ public final class Sensoren {
     public String live(double lat, double lon, boolean netz) throws JSONException {
         JSONObject o = new JSONObject();
         flug.eintragen(o, lat, lon, netz);
+        funk.eintragen(o, lat, lon);
         long jetzt = System.currentTimeMillis();
         JSONArray a = new JSONArray();
         int ohne = 0;
@@ -376,7 +379,7 @@ public final class Sensoren {
             a.put(q);
         }
         o.put("drohnen", a).put("ohneOrt", ohne);
-        o.put("empfaenger", new JSONObject().put("bluetooth", btStatus).put("wlan", wlanStatus));
+        o.put("empfaenger", new JSONObject().put("bluetooth", btStatus).put("wlan", wlanStatus).put("aprs", funk.status()));
         if (jetzt - satellitenZeit < 10_000) o.put("sats", satelliten);
         return o.toString();
     }

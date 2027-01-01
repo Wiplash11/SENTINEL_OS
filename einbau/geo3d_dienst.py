@@ -4,19 +4,20 @@
   Flugzeuge  Internet (adsb.lol, Ersatz adsb.fi) und optional eigener ADS-B-Empfaenger
   Drohnen    Remote ID ueber Bluetooth dieses PCs (Paket "bleak") und/oder USB-Empfaenger
   Position   optional USB-GPS (NMEA)
+  Fahrzeuge  Amateurfunk APRS: nur Stationen, die ihre Position selbst aussenden (nur Empfang)
 
 Start:  python geo3d_dienst.py [--port 8787] [--empfaenger http://.../aircraft.json]
                                [--drohnen COM5] [--gps COM4] [--erlaubt http://localhost:3000]
 Laeuft nur auf diesem PC (127.0.0.1). Standort des Drohnen-Piloten wird bewusst nicht ausgewertet.
 """
-import argparse, csv, io, json, os, struct, sys, threading, time, urllib.request
+import argparse, csv, io, json, os, random, re, socket, struct, sys, threading, time, urllib.request
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
 QUELLEN = [("adsb.lol", "https://api.adsb.lol/v2/lat/{lat:.4f}/lon/{lon:.4f}/dist/{nm}"),
            ("adsb.fi", "https://opendata.adsb.fi/api/v2/lat/{lat:.4f}/lon/{lon:.4f}/dist/{nm}")]
 TAKT, LOCK = 5.0, threading.Lock()
-drohnen, status, gps = {}, {"bluetooth": "aus", "usb": "aus", "gps": "aus"}, {}
+drohnen, status, gps = {}, {"bluetooth": "aus", "usb": "aus", "gps": "aus", "aprs": "aus"}, {}
 flug = {"zeit": 0, "ort": None, "liste": [], "quelle": None, "fehler": None}
 sperre = {}
 letzter = {"ort": None, "anfrage": 0}
@@ -47,6 +48,7 @@ def umwandeln(roh, quelle, jetzt):
         ft = 0 if boden else zahl(a.get("alt_geom"), zahl(a.get("alt_baro")))
         name = (a.get("flight") or "").strip() or a.get("r") or str(a.get("hex", "?")).upper()
         aus.append({"hex": str(a.get("hex", name)), "id": name, "typ": a.get("t") or a.get("category") or "–",
+                    "register": a.get("r") or "", "maschine": a.get("desc") or "",
                     "lat": a["lat"], "lon": a["lon"], "hoehe": round(ft * .3048), "boden": boden,
                     "tempo": round(zahl(a.get("gs")) * 1.852, 1), "kurs": zahl(a.get("track"), zahl(a.get("true_heading"))),
                     "steigen": round(zahl(a.get("baro_rate"), zahl(a.get("geom_rate"))) * .00508, 1),
@@ -223,6 +225,110 @@ def aus_json(j):
     return True
 
 
+# ---------- Fahrzeuge mit Funk (Amateurfunk APRS) ----------
+FAHRZEUG = {">": "Auto", "j": "Geländewagen", "k": "Lastwagen", "v": "Lieferwagen", "u": "Sattelschlepper", "R": "Wohnmobil", "U": "Bus", "<": "Motorrad"}
+fahrzeuge = {}
+
+
+def b91(t):
+    n = 0
+    for z in t:
+        n = n * 91 + ord(z) - 33
+    return n
+
+
+def aprs_lesen(zeile):
+    """Eine APRS-Zeile lesen. Liefert None, wenn es kein Fahrzeug mit Position ist."""
+    kopf, trenn, d = zeile.partition(":")
+    ruf, _, weg = kopf.partition(">")
+    if not trenn or not weg or len(d) < 9:
+        return None
+    kurs = tempo = hoehe = None
+    try:
+        if d[0] in "`'":                                       # Mic-E: Breite steckt im Zielfeld
+            z = weg.split(",")[0].split("-")[0]
+            if len(z) != 6:
+                return None
+            g = ["0" if c in "KLZ" else c if c.isdigit() else str(ord(c) - (65 if c < "K" else 80)) for c in z]
+            lat = int(g[0] + g[1]) + float(g[2] + g[3] + "." + g[4] + g[5]) / 60
+            lat = lat if z[3] >= "P" else -lat
+            o = [ord(c) - 28 for c in d[1:7]]
+            grad = o[0] + (100 if z[4] >= "P" else 0)
+            grad -= 80 if 180 <= grad <= 189 else 190 if 190 <= grad <= 199 else 0
+            lon = grad + ((o[1] - 60 if o[1] >= 60 else o[1]) + o[2] / 100) / 60
+            lon = -lon if z[5] >= "P" else lon
+            v, k = o[3] * 10 + o[4] // 10, o[4] % 10 * 100 + o[5]
+            tempo, kurs = v - 800 if v >= 800 else v, k - 400 if k >= 400 else k
+            symbol, tafel, rest = d[7], d[8], d[9:]
+            m = re.search(r"([!-{]{3})}", rest[:5])
+            if m:
+                hoehe = b91(m[1]) - 10000
+        elif d[0] in "!=/@":
+            p = d[1:] if d[0] in "!=" else d[8:]
+            if p[0].isdigit():                                 # Klartext
+                q = p[:18].replace(" ", "5")
+                lat, lon = int(q[:2]) + float(q[2:7]) / 60, int(q[9:12]) + float(q[12:17]) / 60
+                lat, lon = -lat if q[7] in "Ss" else lat, -lon if q[17] in "Ww" else lon
+                tafel, symbol, rest = p[8], p[18], p[19:]
+                m = re.match(r"(\d{3})/(\d{3})", rest)
+                if m:
+                    kurs, tempo, rest = int(m[1]), int(m[2]), rest[7:]
+            else:                                              # gepackt
+                tafel, symbol, rest = p[0], p[9], p[13:]
+                lat, lon = 90 - b91(p[1:5]) / 380926, -180 + b91(p[5:9]) / 190463
+                if 33 <= ord(p[10]) <= 122 and (ord(p[12]) - 33) & 0x18 != 0x10:
+                    kurs, tempo = (ord(p[10]) - 33) * 4, 1.08 ** (ord(p[11]) - 33) - 1
+        else:
+            return None
+    except (IndexError, ValueError):
+        return None
+    if symbol not in FAHRZEUG or tafel != "/" and symbol not in ">kuv" or abs(lat) > 90 or abs(lon) > 180 or not lat and not lon:
+        return None
+    m = re.search(r"/A=(-?\d{5,6})", rest)
+    if m:
+        hoehe, rest = int(m[1]) * .3048, rest.replace(m[0], "")
+    a = {"id": ruf, "typ": FAHRZEUG[symbol], "lat": round(lat, 6), "lon": round(lon, 6), "kurs": (kurs or 0) % 360, "tempo": round((tempo or 0) * 1.852, 1),
+         "text": "".join(c for c in rest if " " <= c <= "~").strip()[:60] if d[0] not in "`'" else "", "quelle": "Amateurfunk APRS"}
+    if hoehe is not None:
+        a["hoehe"] = round(hoehe)
+    return a
+
+
+def aprs(server, km=50):
+    """Hört im weltweiten APRS-Netz mit, gefiltert auf die Umgebung. Sendet nie eine Position."""
+    name = "GEO%d" % random.randint(100, 999)
+    while True:
+        o = letzter["ort"]
+        if not o:
+            time.sleep(1)
+            continue
+        try:
+            with socket.create_connection((server, 14580), timeout=15) as s:
+                s.settimeout(60)                               # der Server meldet sich alle 20 s
+                s.sendall(f"user {name} pass -1 vers GEO-3D 1.1 filter r/{o[0]:.2f}/{o[1]:.2f}/{km}\r\n".encode())
+                puffer = b""
+                while True:
+                    n = s.recv(4096)
+                    if not n:
+                        raise OSError("getrennt")
+                    status["aprs"] = "verbunden"
+                    *zeilen, puffer = (puffer + n).split(b"\n")
+                    puffer = puffer[-2000:]
+                    for z in zeilen:
+                        f = None if z.startswith(b"#") else aprs_lesen(z.decode("latin-1").rstrip("\r"))
+                        if f:
+                            with LOCK:
+                                fahrzeuge[f["id"]] = {**f, "zeit": int(time.time() * 1000)}
+                    neu = letzter["ort"]
+                    if abs(neu[0] - o[0]) > .1 or abs(neu[1] - o[1]) > .15:
+                        o = neu
+                        s.sendall(f"#filter r/{o[0]:.2f}/{o[1]:.2f}/{km}\r\n".encode())
+        except OSError as e:
+            status["aprs"] = "getrennt, neuer Versuch"
+            print("APRS:", e, file=sys.stderr)
+            time.sleep(20)
+
+
 def nmea(z):
     t = z.split("*")[0].split(",")
     def grad(w, r, n):
@@ -318,8 +424,11 @@ class Dienst(SimpleHTTPRequestHandler):
             for k in [k for k, d in drohnen.items() if jetzt - d["zeit"] > 60000]:
                 del drohnen[k]
             d = [dict(v) for v in drohnen.values() if "lat" in v]
+            for k in [k for k, f2 in fahrzeuge.items() if jetzt - f2["zeit"] > 1800000]:
+                del fahrzeuge[k]
+            w = [dict(v) for v in fahrzeuge.values() if abs(v["lat"] - lat) < .6 and abs(v["lon"] - lon) < .9]
         return self.antwort(200, {"flugzeuge": f["liste"] if f["quelle"] or jetzt - f.get("stand", 0) < 120000 else [], "quelle": f["quelle"], "stand": f.get("stand"),
-                                  "fehler": f["fehler"], "drohnen": d, "empfaenger": status,
+                                  "fehler": f["fehler"], "drohnen": d, "fahrzeuge": w, "empfaenger": status,
                                   "gps": gps if gps.get("lat") is not None and jetzt - gps["zeit"] < 10000 else None})
 
 
@@ -332,6 +441,8 @@ def main():
     p.add_argument("--gps-baud", type=int, default=9600)
     p.add_argument("--erlaubt", action="append", default=[], help="Adresse des Tools, in dem GEO-3D eingebaut ist")
     p.add_argument("--ohne-bluetooth", action="store_true")
+    p.add_argument("--ohne-funkfahrzeuge", action="store_true", help="kein Empfang von Amateurfunk-Fahrzeugen (APRS)")
+    p.add_argument("--aprs", default="euro.aprs2.net", help=argparse.SUPPRESS)
     a = p.parse_args()
     Dienst.args = a
     os.chdir(os.path.dirname(os.path.abspath(__file__)))
@@ -339,6 +450,9 @@ def main():
     if not a.ohne_bluetooth:
         status["bluetooth"] = "startet"
         los(bluetooth)
+    if not a.ohne_funkfahrzeuge:
+        status["aprs"] = "verbindet"
+        los(aprs, a.aprs)
     if a.drohnen:
         los(seriell, a.drohnen, 115200, "usb", json_zeile)
     if a.gps:

@@ -31,7 +31,7 @@ export class Loader{
  constructor(o){this.o=o;this.down={};this.stat={}}
  async net(kind,url){if(!this.o.net())throw 0;if(this.down[kind]>Date.now())throw 0;const a=new AbortController,t=setTimeout(()=>a.abort(),30000);
   try{const r=await fetch(url,{signal:a.signal});if(r.status==404||r.status==204)return new ArrayBuffer(0);if(!r.ok)throw r.status;const b=await r.arrayBuffer();this.stat[kind]={s:'live',t:Date.now()};return b}catch(e){this.down[kind]=Date.now()+45e3;throw e}finally{clearTimeout(t)}}
- async get(kind,key,url){const k=kind+'/'+key,c=await cacheGet(k);if(c&&(Date.now()-c.t<(kind=='vt'?7:key[0]=='J'?1:60)*864e5||!this.o.net())){this.stat[kind]={s:'cache',t:c.t};return c.b}
+ async get(kind,key,url){const k=kind+'/'+key,c=await cacheGet(k);if(c&&(Date.now()-c.t<({vt:7,str:1,vrs:7,bak:14}[kind]||(key[0]=='J'?1:60))*864e5||!this.o.net())){this.stat[kind]={s:'cache',t:c.t};return c.b}
   try{const b=await this.net(kind,typeof url=='function'?await url():url);cachePut(k,{b,t:Date.now()});return b}catch{if(c){this.stat[kind]={s:'cache',t:c.t};return c.b}
    for(const p of globalThis.GEO3D_PACKS||[]){const v=p[kind]?.[key];if(v){this.stat[kind]={s:'pack',d:p.date};return b64(v).buffer}}return null}}
  async tpl(){if(this._t)return this._t;const u=this.o.tilesUrl;if(u.includes('{z}'))return this._t=u;const j=JSON.parse(new TextDecoder().decode(await this.net('vt',u)));return this._t=j.tiles[0]}

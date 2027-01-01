@@ -57,7 +57,12 @@ Eigene Daten einspeisen:
     geo.luftraum([{ id, typ, lat, lon, hoehe, tempo, kurs, drohne: false }])
 
 Tempo in km/h, Höhe in m ü. M. `luftraum` ohne laufenden Dienst verwenden, sonst überschreibt der Dienst die Werte.
-Ebenen: geb, str, num, hoe, kat, flu, dro, ort
+    geo.fahrzeuge([{ id, typ, lat, lon, kurs, tempo, zeit, text }])
+
+`waehle(id)` öffnet die Details zu einem Flugzeug, Fahrzeug oder Mast. `masten()` liefert die geladenen Mobilfunkanlagen.
+Eigene Flugzeuge können `register`, `maschine`, `flugnummer`, `firma`, `von` und `nach` mitbringen (`von: { code, name, ort, lat, lon }`).
+
+Ebenen: geb, str, num, hoe, kat, flu, lin (Fluglinien), dro, mob (Mobilfunkmasten), fah (Fahrzeuge mit Funk), ort
 
 Ereignisse: `geo3d-bereit`, `-geladen`, `-auswahl`, `-klick`, `-route`, `-ansicht`, `-netz`, `-fehler`, `-drohne` (neue Drohne erkannt: Kennung, Ort, Entfernung, Richtung)
 
@@ -66,6 +71,9 @@ Ereignisse: `geo3d-bereit`, `-geladen`, `-auswahl`, `-klick`, `-route`, `-ansich
 |---|---|---|
 | Flugzeuge | adsb.lol, Ersatz adsb.fi | 5 s |
 | Flugzeuge ohne Internet | eigener ADS-B-Empfänger: `START.bat --empfaenger http://IP/data/aircraft.json` | 5 s |
+| Start und Ziel eines Fluges | adsbdb.com, Ersatz Virtual Radar Server (GitHub), nur für das angeklickte Flugzeug | 1 Tag gespeichert |
+| Mobilfunkmasten | BAKOM über geo.admin.ch, ganze Schweiz | nach 14 Tagen neu geholt |
+| Fahrzeuge mit Funk | Amateurfunk APRS (euro.aprs2.net), 50 km Umkreis, nur Empfang. Abschalten: `START.bat --ohne-funkfahrzeuge` | laufend |
 | Drohnen | Remote ID über Bluetooth des PCs, automatisch | laufend |
 | Drohnen mit mehr Reichweite | USB-Empfänger mit JSON-Zeilen: `START.bat --drohnen COM5` | laufend |
 | Position | Gerät oder USB-GPS: `START.bat --gps COM4` | laufend |
@@ -84,6 +92,8 @@ Fällt eine Quelle aus, bleibt der letzte Stand kurz sichtbar und wird orange mi
 - Es gibt keine Modell-Daten. Fehlt eine Quelle, steht dort «Keine Daten» oder «Warte auf GPS».
 - Drohnen: Ein allgemein zugänglicher Internet-Dienst mit allen Drohnen ist nicht angebunden. Erfasst wird nur, was in Funkreichweite eine Fernkennung sendet. Drohnen, die nur über WLAN senden, brauchen einen USB-Empfänger. Drohnen ohne Fernkennung bleiben unsichtbar.
 - Der Standort des Drohnen-Piloten wird nicht ausgewertet.
+- Flugrouten stammen aus Verzeichnissen, nicht vom Flugzeug selbst, und können falsch oder veraltet sein. Passt eine Route nicht zur Position, zeigt die Karte keine Linie. Die Linie ist die Luftlinie, nicht der geflogene Weg.
+- Fahrzeuge mit Funk: nur Amateurfunker, die ihre Position selbst aussenden. Polizei, Rettung, Taxi und CB-Funk sind nicht sichtbar. Nach 30 Minuten ohne Meldung verschwindet ein Fahrzeug.
 - Dachform, Lage und Höhe der Gebäude sind in der Schweiz echt (swisstopo), sobald sie einmal online geladen wurden. Fenster, Fassadenfarben und Baumform sind nachgebildet. Vorher und im Ausland: Umrisse aus OpenStreetMap, Dächer und fehlende Höhen geschätzt.
 - Nicht für Navigation in der Luftfahrt oder sicherheitskritische Entscheide geeignet.
 - adsb.fi ist nur für den privaten, nicht kommerziellen Gebrauch.
@@ -92,4 +102,4 @@ Fällt eine Quelle aus, bleibt der letzte Stand kurz sichtbar und wird orange mi
 Keine. Alle Quellen laufen ohne Konto, API-Schlüssel und Zahlungsmittel. Google wird nicht verwendet.
 
 ## Rechte
-Karte © OpenStreetMap-Mitwirkende (ODbL), OpenMapTiles. Höhen © swisstopo und Mapzen Terrain Tiles. Gebäude, Bäume, Luftbild und Landeskarte © swisstopo. Der Hinweis unten rechts in der Karte muss sichtbar bleiben.
+Karte © OpenStreetMap-Mitwirkende (ODbL), OpenMapTiles. Höhen © swisstopo und Mapzen Terrain Tiles. Gebäude, Bäume, Luftbild und Landeskarte © swisstopo. Mobilfunkanlagen © BAKOM. Umrisse der Streckenkarte: Natural Earth. Der Hinweis unten rechts in der Karte muss sichtbar bleiben.
